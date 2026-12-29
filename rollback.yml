@@ -1,0 +1,49 @@
+---
+- name: Remove the automatic clean-up
+  hosts: ci_runners
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Stop the schedule
+      ansible.builtin.systemd_service:
+        name: disk-cleanup.timer
+        state: stopped
+        enabled: false
+      register: rollback_timer
+      failed_when:
+        - rollback_timer is failed
+        - "'Could not find' not in rollback_timer.msg | default('')"
+
+    - name: Delete the clean-up files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/disk-cleanup.timer
+        - /etc/systemd/system/disk-cleanup.service
+        - /etc/disk-cleanup.conf
+        - /usr/local/sbin/disk-cleanup
+
+    - name: Make systemd forget them
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+- name: Remove the disk reporter
+  hosts: ci_runners:nomad_clients
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Uninstall node exporter
+      ansible.builtin.apt:
+        name: prometheus-node-exporter
+        state: absent
+        purge: true
+
+    - name: Delete its access rule
+      ansible.builtin.file:
+        path: /etc/systemd/system/prometheus-node-exporter.service.d
+        state: absent
+
+    - name: Make systemd forget it
+      ansible.builtin.systemd_service:
+        daemon_reload: true
