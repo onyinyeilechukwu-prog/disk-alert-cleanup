@@ -1,0 +1,78 @@
+# Run with: promtool test rules tests/disk-alerts-test.yml
+rule_files:
+  - ../monitoring/disk-alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: 85% full sends only the warning
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_size_bytes{instance="vm", mountpoint="/", fstype="ext4"}'
+        values: '100x60'
+      - series: 'node_filesystem_avail_bytes{instance="vm", mountpoint="/", fstype="ext4"}'
+        values: '15x60'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DiskWarning
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: vm, mountpoint: /, fstype: ext4}
+            exp_annotations:
+              summary: "vm: disk / is 85% full"
+              action: "Find what is growing before it reaches 90%."
+      - eval_time: 10m
+        alertname: DiskCritical
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: DiskFullWithin24Hours
+        exp_alerts: []
+
+  - name: 95% full is critical
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_size_bytes{instance="vm", mountpoint="/", fstype="ext4"}'
+        values: '100x60'
+      - series: 'node_filesystem_avail_bytes{instance="vm", mountpoint="/", fstype="ext4"}'
+        values: '5x60'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DiskCritical
+        exp_alerts:
+          - exp_labels: {severity: critical, instance: vm, mountpoint: /, fstype: ext4}
+            exp_annotations:
+              summary: "vm: disk / is 95% full"
+              action: "Free space now. Builds and apps will soon fail."
+
+  # 1000 free, losing 1 per minute: full in about 16 hours, but only 50% used now.
+  - name: A half-empty disk that fills quickly is caught early
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_size_bytes{instance="vm", mountpoint="/", fstype="ext4"}'
+        values: '2000x120'
+      - series: 'node_filesystem_avail_bytes{instance="vm", mountpoint="/", fstype="ext4"}'
+        values: '1000-1x120'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: DiskFullWithin24Hours
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: vm, mountpoint: /, fstype: ext4}
+            exp_annotations:
+              summary: "vm: disk / will be full within 24 hours"
+              action: "It is filling quickly. Find what is growing."
+      - eval_time: 60m
+        alertname: DiskWarning
+        exp_alerts: []
+
+  - name: A machine that stops reporting is noticed
+    interval: 1m
+    input_series:
+      - series: 'up{job="node", instance="vm"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DiskNotReported
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: vm, job: node}
+            exp_annotations:
+              summary: "vm: no disk numbers for 5 minutes"
+              action: "Check that the machine and node exporter are running."

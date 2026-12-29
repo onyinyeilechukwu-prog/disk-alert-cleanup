@@ -1,0 +1,22 @@
+---
+- name: Tell Prometheus which machines to watch
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Create the targets folder
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/monitoring/targets"
+        state: directory
+        mode: "0755"
+
+    - name: Write the list of machines
+      ansible.builtin.copy:
+        dest: "{{ playbook_dir }}/monitoring/targets/nodes.yml"
+        mode: "0644"
+        content: |
+          {% for host in groups['all'] %}
+          - targets: ["{{ hostvars[host].ansible_host | default(host) }}:9100"]
+            labels:
+              instance: "{{ host }}"
+          {% endfor %}

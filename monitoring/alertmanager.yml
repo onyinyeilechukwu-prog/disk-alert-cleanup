@@ -1,0 +1,25 @@
+route:
+  receiver: mattermost
+  group_by: [alertname, instance]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+# When a disk is over 90%, do not also send the 80% warning for it.
+inhibit_rules:
+  - source_matchers: ['alertname="DiskCritical"']
+    target_matchers: ['alertname="DiskWarning"']
+    equal: [instance, mountpoint]
+
+receivers:
+  - name: mattermost
+    # Mattermost accepts messages in Slack format.
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/webhook-url
+        send_resolved: true
+        color: '{{ if eq .Status "resolved" }}good{{ else }}danger{{ end }}'
+        title: '{{ if eq .Status "resolved" }}RESOLVED{{ else }}{{ .CommonLabels.severity | toUpper }}{{ end }}: {{ .CommonLabels.alertname }}'
+        text: |-
+          {{ range .Alerts }}{{ .Annotations.summary }}
+          {{ if eq .Status "firing" }}{{ .Annotations.action }}
+          {{ end }}{{ end }}

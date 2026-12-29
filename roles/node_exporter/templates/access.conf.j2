@@ -1,0 +1,5 @@
+# Managed by Ansible
+[Service]
+IPAddressDeny=any
+IPAddressAllow=localhost
+IPAddressAllow={{ node_exporter_allowed_ip }}
