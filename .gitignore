@@ -1,0 +1,4 @@
+# Real addresses and secrets stay out of the repo
+inventory.ini
+monitoring/secrets/
+monitoring/targets/
