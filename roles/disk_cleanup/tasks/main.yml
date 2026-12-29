@@ -1,0 +1,39 @@
+---
+- name: Install the clean-up script
+  become: true
+  ansible.builtin.copy:
+    src: disk-cleanup
+    dest: /usr/local/sbin/disk-cleanup
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write its settings
+  become: true
+  ansible.builtin.template:
+    src: disk-cleanup.conf.j2
+    dest: /etc/disk-cleanup.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the service and its schedule
+  become: true
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - disk-cleanup.service
+    - disk-cleanup.timer
+  notify: Restart the schedule
+
+- name: Turn the schedule on
+  become: true
+  ansible.builtin.systemd_service:
+    name: disk-cleanup.timer
+    state: started
+    enabled: true
+    daemon_reload: true

@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Removes old, unused Docker images and build cache, and trims system logs.
+# It never touches Docker volumes, because they hold real data.
+#
+# Usage: disk-cleanup [--max-age AGE]     for example: --max-age 24h
+set -euo pipefail
+cd /
+
+# shellcheck source=/dev/null
+source /etc/disk-cleanup.conf
+
+if [[ "${1:-}" == "--max-age" && -n "${2:-}" ]]; then
+  MAX_AGE="$2"
+elif [[ $# -gt 0 ]]; then
+  echo "Usage: disk-cleanup [--max-age AGE]" >&2
+  exit 2
+fi
+
+# Run Docker as the right user, so the right Docker is cleaned.
+docker_cmd() {
+  if [[ -n "$DOCKER_USER" ]]; then
+    runuser -u "$DOCKER_USER" -- env \
+      HOME="$(getent passwd "$DOCKER_USER" | cut -d: -f6)" \
+      DOCKER_HOST="unix:///run/user/$(id -u "$DOCKER_USER")/docker.sock" \
+      docker "$@"
+  else
+    docker "$@"
+  fi
+}
+
+# Wait while a GitHub job is running, so its images are not deleted mid-job.
+waited=0
+while pgrep -f '^[^ ]*/bin[^ /]*/Runner\.Worker' > /dev/null; do
+  if (( waited >= WAIT_MINUTES )); then
+    echo "A job is still running after ${WAIT_MINUTES} minutes. Nothing was cleaned." >&2
+    exit 1
+  fi
+  echo "A job is running. Checking again in one minute."
+  sleep 60
+  waited=$((waited + 1))
+done
+
+echo "Disk use before: $(df --output=pcent / | tail -1 | tr -d ' ')"
+
+echo "Removing unused images older than ${MAX_AGE}"
+docker_cmd image prune --all --force --filter "until=${MAX_AGE}"
+
+echo "Removing build cache not used for ${MAX_AGE}"
+docker_cmd builder prune --all --force --filter "until=${MAX_AGE}"
+
+echo "Trimming system logs to ${JOURNAL_MAX}"
+journalctl --vacuum-size="${JOURNAL_MAX}"
+
+echo "Disk use after: $(df --output=pcent / | tail -1 | tr -d ' ')"

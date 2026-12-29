@@ -1,0 +1,14 @@
+---
+# The user whose Docker is cleaned (rootless Docker).
+# Set it to "" to clean the normal, system-wide Docker instead.
+disk_cleanup_docker_user: ghrunner
+
+# Unused images and build cache older than this are deleted. 168h is 7 days.
+disk_cleanup_max_age: 168h
+
+# System logs are trimmed to this size.
+disk_cleanup_journal_max: 200M
+
+# When the clean-up runs, and how long it waits for a running job to finish.
+disk_cleanup_schedule: "*-*-* 03:30:00"
+disk_cleanup_wait_minutes: 60
