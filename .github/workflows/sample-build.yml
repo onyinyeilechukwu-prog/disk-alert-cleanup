@@ -1,0 +1,18 @@
+name: Sample build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: [self-hosted, linux, disk-lab]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the sample image
+        run: docker build --build-arg BUILD_NUMBER=${{ github.run_number }} -t sample-app:${{ github.run_number }} sample-app
+      - name: Show Docker disk use
+        run: docker system df
