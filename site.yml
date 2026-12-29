@@ -6,3 +6,10 @@
   hosts: ci_runners:nomad_clients
   roles:
     - node_exporter
+
+- name: Clean up CI runners automatically
+  hosts: ci_runners
+  serial: [1, "10%", "25%"]
+  max_fail_percentage: 0
+  roles:
+    - disk_cleanup

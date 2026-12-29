@@ -1,0 +1,12 @@
+# Managed by Ansible
+[Unit]
+Description=Remove old Docker files and trim system logs
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/disk-cleanup
+TimeoutStartSec=3h
+Nice=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
