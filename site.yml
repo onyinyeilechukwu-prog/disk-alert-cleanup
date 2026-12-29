@@ -1,0 +1,8 @@
+---
+- name: List the machines to watch
+  ansible.builtin.import_playbook: targets.yml
+
+- name: Report disk use from every machine
+  hosts: ci_runners:nomad_clients
+  roles:
+    - node_exporter

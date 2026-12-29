@@ -1,0 +1,42 @@
+---
+- name: Check that the allowed address is known
+  ansible.builtin.assert:
+    that: node_exporter_allowed_ip | length > 0
+    fail_msg: Set node_exporter_allowed_ip to the address of the Prometheus server.
+
+- name: Create the settings folder
+  become: true
+  ansible.builtin.file:
+    path: /etc/systemd/system/prometheus-node-exporter.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Allow only Prometheus to connect
+  become: true
+  ansible.builtin.template:
+    src: access.conf.j2
+    dest: /etc/systemd/system/prometheus-node-exporter.service.d/access.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart node exporter
+
+- name: Install node exporter
+  become: true
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    install_recommends: false
+    lock_timeout: 600
+
+- name: Start node exporter now and at every boot
+  become: true
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter
+    state: started
+    enabled: true
+    daemon_reload: true

@@ -1,0 +1,5 @@
+---
+# The only address, besides the machine itself, that may read the disk numbers.
+# By default this is the control node, as the machine sees it.
+# Set it yourself if Prometheus runs somewhere else.
+node_exporter_allowed_ip: "{{ (ansible_facts.env.SSH_CLIENT | default('')).split() | first | default('') }}"

@@ -1,0 +1,52 @@
+groups:
+  - name: disk
+    rules:
+      # How full each disk is, in percent. Temporary and container filesystems are left out.
+      - record: disk:used:percent
+        expr: |
+          100 * (1 -
+            node_filesystem_avail_bytes{
+              fstype!~"tmpfs|ramfs|overlay|squashfs|vfat|fuse.*",
+              mountpoint!~"/(run|var/lib/docker|var/lib/containerd|opt/nomad)/.+"}
+            / node_filesystem_size_bytes)
+
+      - alert: DiskWarning
+        expr: disk:used:percent > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }}: disk {{ $labels.mountpoint }} is {{ $value | printf \"%.0f\" }}% full"
+          action: "Find what is growing before it reaches 90%."
+
+      - alert: DiskCritical
+        expr: disk:used:percent > 90
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }}: disk {{ $labels.mountpoint }} is {{ $value | printf \"%.0f\" }}% full"
+          action: "Free space now. Builds and apps will soon fail."
+
+      # Looks at the last 6 hours and works out where free space will be in 24 hours.
+      - alert: DiskFullWithin24Hours
+        expr: |
+          predict_linear(node_filesystem_avail_bytes{
+            fstype!~"tmpfs|ramfs|overlay|squashfs|vfat|fuse.*",
+            mountpoint!~"/(run|var/lib/docker|var/lib/containerd|opt/nomad)/.+"}[6h], 24 * 3600) < 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }}: disk {{ $labels.mountpoint }} will be full within 24 hours"
+          action: "It is filling quickly. Find what is growing."
+
+      # Without this, a broken reporter would look the same as a healthy disk.
+      - alert: DiskNotReported
+        expr: up{job="node"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }}: no disk numbers for 5 minutes"
+          action: "Check that the machine and node exporter are running."
